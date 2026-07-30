@@ -4,172 +4,124 @@ from pydantic import BaseModel
 app = FastAPI()
 
 
-class Book(BaseModel):
-    title: str
-    author: str
-    category: str
-    price: float
-    quantity: int
+class Student(BaseModel):
+    name: str
+    age: int
+    major: str
 
 
-books = {
+students = {
     1: {
-        "title": "Lập trình Python",
-        "author": "Nguyễn Văn A",
-        "category": "CNTT",
-        "price": 150000,
-        "quantity": 20,
+        "name": "Nguyễn Văn A",
+        "age": 20,
+        "major": "CNTT",
     },
     2: {
-        "title": "Java Core",
-        "author": "Trần Văn B",
-        "category": "CNTT",
-        "price": 180000,
-        "quantity": 15,
+        "name": "Trần Thị B",
+        "age": 21,
+        "major": "Kế toán",
     },
     3: {
-        "title": "Doraemon",
-        "author": "Fujiko",
-        "category": "Truyện",
-        "price": 50000,
-        "quantity": 30,
+        "name": "Lê Văn C",
+        "age": 19,
+        "major": "CNTT",
+    },
+    4: {
+        "name": "Phạm Thị D",
+        "age": 22,
+        "major": "Marketing",
+    },
+    5: {
+        "name": "Hoàng Văn E",
+        "age": 18,
+        "major": "Điện tử",
     },
 }
 
-next_id = 4
+
+# API 1: Trang chủ
+@app.get("/")
+def home():
+    return {
+        "message": "Welcome to Student API"
+    }
 
 
-# API 1: Lấy tất cả sách
-@app.get("/books")
-def get_books():
+# API 2: Lấy tất cả sinh viên
+@app.get("/students")
+def get_students():
     result = []
 
-    for book_id, book in books.items():
-        data = {"id": book_id}
-        data.update(book)
+    for student_id, student in students.items():
+        data = {"id": student_id}
+        data.update(student)
         result.append(data)
 
     return {
-        "message": "Lấy tất cả sách thành công",
+        "message": "Lấy danh sách sinh viên thành công",
         "data": result,
     }
 
 
-# API 2: Lấy chi tiết sách
-@app.get("/books/{book_id}")
-def get_detail_book(book_id: int):
-    if book_id not in books:
+# API 3: Lấy chi tiết sinh viên
+@app.get("/students/{id}")
+def get_student(id: int):
+    if id not in students:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Không tìm thấy sách",
+            detail="Không tìm thấy sinh viên",
         )
 
-    data = {"id": book_id}
-    data.update(books[book_id])
+    data = {"id": id}
+    data.update(students[id])
 
     return {
-        "message": "Lấy chi tiết sách thành công",
+        "message": "Lấy sinh viên thành công",
         "data": data,
     }
 
 
-# API 3: Thêm sách
-@app.post("/books", status_code=status.HTTP_201_CREATED)
-def add_book(book: Book):
-    global next_id
-
-    book_data = book.model_dump()
-
-    books[next_id] = book_data
-
-    data = {"id": next_id}
-    data.update(book_data)
-
-    next_id += 1
-
-    return {
-        "message": "Thêm sách thành công",
-        "data": data,
-    }
-
-
-# API 4: Cập nhật sách
-@app.put("/books/{book_id}")
-def update_book(book_id: int, book: Book):
-    if book_id not in books:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Không tìm thấy sách",
-        )
-
-    books[book_id] = book.model_dump()
-
-    data = {"id": book_id}
-    data.update(books[book_id])
-
-    return {
-        "message": "Cập nhật sách thành công",
-        "data": data,
-    }
-
-
-# API 5: Xóa sách
-@app.delete("/books/{book_id}")
-def delete_book(book_id: int):
-    if book_id not in books:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Không tìm thấy sách",
-        )
-
-    del books[book_id]
-
-    return {
-        "message": "Xóa sách thành công",
-    }
-
-
-# API 6: Tìm kiếm theo tên sách
-@app.get("/books/search")
-def search_book(title: str):
+# API 4: Tìm kiếm sinh viên theo tên (không phân biệt hoa thường)
+@app.get("/students/search")
+def search_student(name: str):
     result = []
 
-    for book_id, book in books.items():
-        if title.lower() in book["title"].lower():
-            data = {"id": book_id}
-            data.update(book)
+    for student_id, student in students.items():
+        if name.lower() in student["name"].lower():
+            data = {"id": student_id}
+            data.update(student)
             result.append(data)
 
     if not result:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Không tìm thấy sách",
+            detail="Không tìm thấy sinh viên",
         )
 
     return {
-        "message": "Tìm kiếm sách thành công",
+        "message": "Tìm kiếm sinh viên thành công",
         "data": result,
     }
 
 
-# API 7: Lọc theo thể loại
-@app.get("/books/filter")
-def filter_books(category: str):
+# API 5: Lọc sinh viên theo tuổi <= max_age
+@app.get("/students/filter")
+def filter_student(max_age: int):
     result = []
 
-    for book_id, book in books.items():
-        if book["category"].lower() == category.lower():
-            data = {"id": book_id}
-            data.update(book)
+    for student_id, student in students.items():
+        if student["age"] <= max_age:
+            data = {"id": student_id}
+            data.update(student)
             result.append(data)
 
     if not result:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Không có sách thuộc thể loại này",
+            detail="Không có sinh viên phù hợp",
         )
 
     return {
-        "message": f"Lọc sách theo thể loại '{category}' thành công",
+        "message": "Lọc sinh viên thành công",
         "data": result,
     }
