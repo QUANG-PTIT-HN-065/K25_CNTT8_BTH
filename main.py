@@ -1,127 +1,64 @@
 from fastapi import FastAPI, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, Field
 
 app = FastAPI()
 
 
 class Student(BaseModel):
-    name: str
-    age: int
-    major: str
+    student_code: str = Field(..., min_length=1)
+    full_name: str = Field(..., min_length=1)
+    email: EmailStr
+    age: int = Field(..., ge=18, le=60)
+    is_active: bool
 
 
 students = {
     1: {
-        "name": "Nguyễn Văn A",
+        "student_code": "SV001",
+        "full_name": "Nguyễn Văn A",
+        "email": "a@gmail.com",
         "age": 20,
-        "major": "CNTT",
+        "is_active": True,
     },
     2: {
-        "name": "Trần Thị B",
+        "student_code": "SV002",
+        "full_name": "Trần Thị B",
+        "email": "b@gmail.com",
         "age": 21,
-        "major": "Kế toán",
-    },
-    3: {
-        "name": "Lê Văn C",
-        "age": 19,
-        "major": "CNTT",
-    },
-    4: {
-        "name": "Phạm Thị D",
-        "age": 22,
-        "major": "Marketing",
-    },
-    5: {
-        "name": "Hoàng Văn E",
-        "age": 18,
-        "major": "Điện tử",
+        "is_active": True,
     },
 }
 
-
-# API 1: Trang chủ
-@app.get("/")
-def home():
-    return {
-        "message": "Welcome to Student API"
-    }
+next_id = 3
 
 
-# API 2: Lấy tất cả sinh viên
-@app.get("/students")
-def get_students():
-    result = []
+@app.post("/students")
+def add_student(student: Student):
+    global next_id
 
-    for student_id, student in students.items():
-        data = {"id": student_id}
-        data.update(student)
-        result.append(data)
+    for item in students.values():
+        if item["student_code"] == student.student_code:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Mã sinh viên đã tồn tại",
+            )
 
-    return {
-        "message": "Lấy danh sách sinh viên thành công",
-        "data": result,
-    }
+        if item["email"] == student.email:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email đã tồn tại",
+            )
 
+    student_data = student.model_dump()
 
-# API 3: Lấy chi tiết sinh viên
-@app.get("/students/{id}")
-def get_student(id: int):
-    if id not in students:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Không tìm thấy sinh viên",
-        )
+    students[next_id] = student_data
 
-    data = {"id": id}
-    data.update(students[id])
+    data = {"id": next_id}
+    data.update(student_data)
+
+    next_id += 1
 
     return {
-        "message": "Lấy sinh viên thành công",
+        "message": "Thêm sinh viên thành công",
         "data": data,
-    }
-
-
-# API 4: Tìm kiếm sinh viên theo tên (không phân biệt hoa thường)
-@app.get("/students/search")
-def search_student(name: str):
-    result = []
-
-    for student_id, student in students.items():
-        if name.lower() in student["name"].lower():
-            data = {"id": student_id}
-            data.update(student)
-            result.append(data)
-
-    if not result:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Không tìm thấy sinh viên",
-        )
-
-    return {
-        "message": "Tìm kiếm sinh viên thành công",
-        "data": result,
-    }
-
-
-# API 5: Lọc sinh viên theo tuổi <= max_age
-@app.get("/students/filter")
-def filter_student(max_age: int):
-    result = []
-
-    for student_id, student in students.items():
-        if student["age"] <= max_age:
-            data = {"id": student_id}
-            data.update(student)
-            result.append(data)
-
-    if not result:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Không có sinh viên phù hợp",
-        )
-
-    return {
-        "message": "Lọc sinh viên thành công",
-        "data": result,
     }
