@@ -27,3 +27,9 @@ class StudentResponse(BaseModel):
     phone: str
 
     model_config = {"from_attributes": True}
+
+class StudentUpdate(BaseModel):
+    full_name: str
+    email: EmailStr
+    password: str
+    phone: str

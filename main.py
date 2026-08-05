@@ -1,64 +1,97 @@
 from fastapi import FastAPI, Depends, HTTPException, status
-from models import *
 from sqlalchemy.orm import Session
+
 from database import Base, engine, get_db
-from models import Student
+from models import Student, StudentUpdate, StudentResponse
 
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 
 
-@app.post(
-    "/students",
-    response_model=StudentResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-def add_student(student: StudentCreate, db: Session = Depends(get_db)):
+@app.put("/students/{id}", response_model=StudentResponse)
+@app.patch("/students/{id}", response_model=StudentResponse)
+def update_student(
+    id: int,
+    student: StudentUpdate,
+    db: Session = Depends(get_db),
+):
+    try:
+        db_student = db.query(Student).filter(Student.id == id).first()
 
-    check_email = db.query(Student).filter(Student.email == student.email).first()
+        if db_student is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Không tìm thấy sinh viên",
+            )
 
-    if check_email:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email đã tồn tại",
+        check_email = (
+            db.query(Student)
+            .filter(Student.email == student.email, Student.id != id)
+            .first()
         )
 
-    check_phone = db.query(Student).filter(Student.phone == student.phone).first()
+        if check_email:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email đã tồn tại",
+            )
 
-    if check_phone:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Số điện thoại đã tồn tại",
+        check_phone = (
+            db.query(Student)
+            .filter(Student.phone == student.phone, Student.id != id)
+            .first()
         )
 
-    new_student = Student(
-        full_name=student.full_name,
-        email=student.email,
-        password=student.password,
-        phone=student.phone,
-    )
+        if check_phone:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Số điện thoại đã tồn tại",
+            )
 
-    db.add(new_student)
-    db.commit()
-    db.refresh(new_student)
+        student_data = student.model_dump()
 
-    return new_student
+        for key, value in student_data.items():
+            setattr(db_student, key, value)
 
+        db.commit()
+        db.refresh(db_student)
 
-@app.get("/students", response_model=list[StudentResponse])
-def get_students(db: Session = Depends(get_db)):
-    return db.query(Student).all()
+        return db_student
 
+    except HTTPException:
+        raise
 
-@app.get("/students/{id}", response_model=StudentResponse)
-def get_student(id: int, db: Session = Depends(get_db)):
-    student = db.query(Student).filter(Student.id == id).first()
-
-    if student is None:
+    except Exception:
+        db.rollback()
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Không tìm thấy sinh viên",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Lỗi cập nhật sinh viên",
         )
 
-    return student
+
+@app.delete("/students/{id}")
+def delete_student(id: int, db: Session = Depends(get_db)):
+    try:
+        student = db.query(Student).filter(Student.id == id).first()
+
+        if student is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Không tìm thấy sinh viên",
+            )
+
+        db.delete(student)
+        db.commit()
+
+        return {"message": "Xóa sinh viên thành công"}
+
+    except HTTPException:
+        raise
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Lỗi xóa sinh viên",
+        )
